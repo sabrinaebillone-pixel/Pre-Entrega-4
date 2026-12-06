@@ -16,3 +16,12 @@
 4. **Limpieza y validación de payload (`3. Set Limpieza Inicial`, `4. IF Validar Payload (Anti-400)`, `6. Set Payload Limpio`, `11. Set Filtro Telegram`):** normaliza campos, valida que el correo no esté vacío y evita enviar datos pesados o sin depurar.
 
 ## Capturas de Credenciales y Ejecución
+### Conexiones y Credenciales Activas en n8n
+![Credenciales en n8n](credenciales.png)
+
+### Ejecución del Flujo (Alta y Actualización en Airtable)
+![Ejecución en n8n](ejecucion-crear.png)
+
+### Borradores en Gmail (HITL) y Notificación en Telegram
+![Borradores en Gmail](borradores-gmail.png)
+![Notificación en Telegram](telegram.png)
