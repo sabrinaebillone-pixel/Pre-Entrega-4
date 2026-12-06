@@ -1,0 +1,807 @@
+{
+  "name": "Pre-Entrega4 Auto Av.",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "readStatus": "unread"
+        }
+      },
+      "id": "fcbc784d-b3b5-4fb6-8983-8f56e123e276",
+      "name": "1. Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1808,
+        1008
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "p14vxusOAKnNgU8Y",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "05f45161-3064-4d9b-9314-ebfc4031f6c9",
+              "leftValue": "={{ $json.subject || '' }}",
+              "rightValue": "Auto-reply",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "3eaff54b-3848-41fd-b7d2-925a5625eb17",
+              "leftValue": "={{ $json.subject || '' }}",
+              "rightValue": "Out of office",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "d1935d5e-4e4e-4709-b63a-c570c0fd07b7",
+              "leftValue": "={{ $json.subject || '' }}",
+              "rightValue": "Undeliverable",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "ccf6a38a-f4d2-4da3-92c4-c52b366801c0",
+              "leftValue": "={{ (JSON.stringify($json).match(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g) || []).join(' ') }}",
+              "rightValue": "no-reply@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "ae0eb351-2aed-4411-b2fe-181dd71725ee",
+      "name": "2. IF Anti Auto-Reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1568,
+        1008
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4dadcbbc-2bf4-4915-9d6a-225058d2483b",
+      "name": "Stop (Auto-Reply / Loop)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ffdbe29-6778-4652-b9ab-aa79e7609b4b",
+              "name": "email",
+              "value": "={{ (JSON.stringify($json).match(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g) || []).find(addr => !addr.includes('google.com'))?.toLowerCase().trim() || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "72b0947a-8929-4799-be99-1593dd5aca38",
+              "name": "nombre",
+              "value": "={{ ($json.from?.value?.[0]?.name || $json.From || $json.from || '').split('<')[0].replace(/\"/g, '').trim() || 'Sin nombre' }}",
+              "type": "string"
+            },
+            {
+              "id": "6398cbc5-fd9c-4756-91d7-acd78d4ccf07",
+              "name": "subject",
+              "value": "={{ ($json.subject || '(Sin asunto)').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "58d2614c-ae7e-463d-9ded-cdc801dd58bd",
+              "name": "body_clean",
+              "value": "={{ ($json.text || $json.html?.replace(/<[^>]*>/g, ' ') || $json.snippet || '').replace(/\\s+/g, ' ').substring(0, 1500).trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "01a2d92d-f666-4a05-ad48-6c04305f115c",
+              "name": "threadId",
+              "value": "={{ $json.threadId || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bffc7e47-e10c-4921-96f4-16db69c93a69",
+      "name": "3. Set Limpieza Inicial",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1296,
+        1120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3ffc3cea-b362-4b64-9344-624382eb028d",
+      "name": "Stop (Payload Invalido)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza el siguiente correo entrante y devuelve únicamente un JSON válido con los campos: categoria, prioridad, resumen, borrador_respuesta.\n\nRemitente: {{ $json.nombre }} <{{ $json.email }}>\nAsunto: {{ $json.subject }}\nMensaje:\n{{ $json.body_clean }}",
+        "options": {
+          "systemMessage": "Eres un asistente operativo que clasifica correos entrantes y redacta borradores de respuesta claros, cordiales y profesionales en español. Responde exclusivamente con JSON válido sin bloques markdown ni texto adicional, usando exactamente las claves: categoria (SOPORTE, CONSULTA, ADMINISTRATIVO, OTRO), prioridad (Alta, Media, Baja), resumen (máximo 2 oraciones), borrador_respuesta (texto listo para enviar)."
+        }
+      },
+      "id": "f501f518-03f1-4b07-a9c9-79ae2cbad146",
+      "name": "5. AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -800,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "678352c3-ffec-4815-bf0c-df242b9975d0",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        1216
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "rO8iNS3LDCZlsdUY",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('3. Set Limpieza Inicial').item.json.email }}"
+      },
+      "id": "314810f2-8dfe-43f4-81a8-936d6000fe2a",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -688,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "07376362-bc74-4944-963e-1dcf947b2ea8",
+              "name": "email",
+              "value": "={{ $('3. Set Limpieza Inicial').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "a0565a16-ec39-4603-bc7d-2135f8275c18",
+              "name": "nombre",
+              "value": "={{ $('3. Set Limpieza Inicial').item.json.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "38436ce7-4f06-45ed-ac96-723fdc9e94a3",
+              "name": "subject",
+              "value": "={{ $('3. Set Limpieza Inicial').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "69a19a1e-aef9-4516-9696-a4618b94cba1",
+              "name": "categoria",
+              "value": "={{ (() => { const raw = ($json.output || $json.text || '').toString(); const cleaned = raw.replace(/```json|```/gi, '').trim(); const match = cleaned.match(/\\{[\\s\\S]*\\}/); let obj = {}; if (match) { try { obj = JSON.parse(match[0]); } catch (e) {} } const val = (obj.categoria || 'CONSULTA').toString().toUpperCase().trim(); return ['SOPORTE','CONSULTA','ADMINISTRATIVO','OTRO'].includes(val) ? val : 'CONSULTA'; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "1a8f075c-99db-4b9b-9c8e-84c738a10a50",
+              "name": "prioridad",
+              "value": "={{ (() => { const raw = ($json.output || $json.text || '').toString(); const cleaned = raw.replace(/```json|```/gi, '').trim(); const match = cleaned.match(/\\{[\\s\\S]*\\}/); let obj = {}; if (match) { try { obj = JSON.parse(match[0]); } catch (e) {} } const val = (obj.prioridad || 'Media').toString().trim().toLowerCase(); const map = { alta: 'Alta', media: 'Media', baja: 'Baja' }; return map[val] || 'Media'; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "358c7b93-5af6-49f4-b4f9-6b85040471cc",
+              "name": "resumen",
+              "value": "={{ (() => { const raw = ($json.output || $json.text || '').toString(); const cleaned = raw.replace(/```json|```/gi, '').trim(); const match = cleaned.match(/\\{[\\s\\S]*\\}/); let obj = {}; if (match) { try { obj = JSON.parse(match[0]); } catch (e) {} } return (obj.resumen || raw).toString().trim().substring(0, 800); })() }}",
+              "type": "string"
+            },
+            {
+              "id": "211ec5a6-3119-4233-a961-05e4a7295d80",
+              "name": "borrador_respuesta",
+              "value": "={{ (() => { const raw = ($json.output || $json.text || '').toString(); const cleaned = raw.replace(/```json|```/gi, '').trim(); const match = cleaned.match(/\\{[\\s\\S]*\\}/); let obj = {}; if (match) { try { obj = JSON.parse(match[0]); } catch (e) {} } return (obj.borrador_respuesta || 'Hola, gracias por escribirnos. Recibimos tu mensaje y te responderemos a la brevedad.').toString().trim(); })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ff7c6bd-6270-43f4-8b86-85080bdc0aac",
+      "name": "6. Set Payload Limpio",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -528,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "app0cZHb7o9l7bcqc",
+          "mode": "list",
+          "cachedResultName": "TRABAJOS",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbllNwR5Lx17BNF4B",
+          "mode": "list",
+          "cachedResultName": "CRM_Checkpoint4",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc/tbllNwR5Lx17BNF4B"
+        },
+        "filterByFormula": "={{ \"{Email} = '\" + ($json.email || '').replace(/'/g, \"\\\\'\") + \"'\" }}",
+        "options": {}
+      },
+      "id": "3f4fcce7-6b12-4a7f-8f3f-c7c7c55024b4",
+      "name": "7. Airtable Look Up",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -256,
+        928
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "UFAlsDYWBa8knnC4",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a5e82ca7-259b-498a-b3f2-5cbef2d32cfa",
+              "leftValue": "={{ ($json.id || $json.fields?.Email || '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9d0ce15b-a51a-4587-8db5-29b3549e3a6e",
+      "name": "8. IF Existe en Airtable",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "app0cZHb7o9l7bcqc",
+          "mode": "list",
+          "cachedResultName": "TRABAJOS",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbllNwR5Lx17BNF4B",
+          "mode": "list",
+          "cachedResultName": "CRM_Checkpoint4",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc/tbllNwR5Lx17BNF4B"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id || $('7. Airtable Look Up').item.json.id }}",
+            "Email": "={{ ($('6. Set Payload Limpio').item.json.email || '').toString().trim() }}",
+            "Asunto": "={{ ($('6. Set Payload Limpio').item.json.subject || '(Sin asunto)').toString().trim() }}",
+            "Categoria": "={{ ($('6. Set Payload Limpio').item.json.categoria || 'CONSULTA').toString().trim() }}",
+            "Prioridad": "={{ ($('6. Set Payload Limpio').item.json.prioridad || 'Media').toString().trim() }}",
+            "Resumen": "={{ ($('6. Set Payload Limpio').item.json.resumen || '').toString().trim() }}",
+            "Estado": "Borrador Pendiente"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Asunto",
+              "displayName": "Asunto",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Prioridad",
+              "displayName": "Prioridad",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resumen",
+              "displayName": "Resumen",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estado",
+              "displayName": "Estado",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "7b468fe7-90ac-46eb-a90c-95524dd2b29a",
+      "name": "9a. Airtable Update",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        816
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "UFAlsDYWBa8knnC4",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "app0cZHb7o9l7bcqc",
+          "mode": "list",
+          "cachedResultName": "TRABAJOS",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbllNwR5Lx17BNF4B",
+          "mode": "list",
+          "cachedResultName": "CRM_Checkpoint4",
+          "cachedResultUrl": "https://airtable.com/app0cZHb7o9l7bcqc/tbllNwR5Lx17BNF4B"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ ($('6. Set Payload Limpio').item.json.email || '').toString().trim() }}",
+            "Asunto": "={{ ($('6. Set Payload Limpio').item.json.subject || '(Sin asunto)').toString().trim() }}",
+            "Categoria": "={{ ($('6. Set Payload Limpio').item.json.categoria || 'CONSULTA').toString().trim() }}",
+            "Prioridad": "={{ ($('6. Set Payload Limpio').item.json.prioridad || 'Media').toString().trim() }}",
+            "Resumen": "={{ ($('6. Set Payload Limpio').item.json.resumen || '').toString().trim() }}",
+            "Estado": "Borrador Pendiente"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Asunto",
+              "displayName": "Asunto",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Prioridad",
+              "displayName": "Prioridad",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resumen",
+              "displayName": "Resumen",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estado",
+              "displayName": "Estado",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "85fce493-7ca7-4832-a6e3-deb659b285dc",
+      "name": "9b. Airtable Create",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        1008
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "UFAlsDYWBa8knnC4",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ 'Re: ' + ($json.subject || '(Sin asunto)') }}",
+        "message": "={{ ($json.borrador_respuesta || 'Hola, gracias por comunicarte con nosotros.').toString() }}",
+        "options": {
+          "sendTo": "={{ ($json.email || '').toString().trim() }}"
+        }
+      },
+      "id": "7a802d0f-4fe3-44a4-91fa-29804bcf2f65",
+      "name": "10. Gmail Create Draft (HITL)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -256,
+        1136
+      ],
+      "webhookId": "34804834-6cd9-49c1-b8ab-31d7980b6719",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "p14vxusOAKnNgU8Y",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6e49956e-c759-4ec2-9077-d0c478ebdf66",
+              "name": "mensaje_telegram",
+              "value": "={{ '📩 Nuevo correo procesado (Borrador HITL listo)\\n' + '• De: ' + ($json.nombre || 'Sin nombre') + ' (' + ($json.email || '') + ')\\n' + '• Asunto: ' + ($json.subject || '(Sin asunto)') + '\\n' + '• Categoría / Prioridad: ' + ($json.categoria || 'CONSULTA') + ' | ' + ($json.prioridad || 'Media') + '\\n' + '• Resumen: ' + ($json.resumen || '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9085a7c7-12cd-4250-9b39-09c4a54a6a12",
+      "name": "11. Set Filtro Telegram",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "7217656938",
+        "text": "={{ $json.mensaje_telegram }}",
+        "additionalFields": {}
+      },
+      "id": "0d969c59-8f1e-4efa-aa1d-69bbd54ab626",
+      "name": "12. Telegram Notificar Equipo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        1344
+      ],
+      "webhookId": "2b9c2a64-42da-4900-b771-8efb5f9f24dd",
+      "credentials": {
+        "telegramApi": {
+          "id": "KhKU7aGt0unElAEE",
+          "name": "Telegram account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. IF Anti Auto-Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. IF Anti Auto-Reply": {
+      "main": [
+        [
+          {
+            "node": "Stop (Auto-Reply / Loop)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3. Set Limpieza Inicial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Set Limpieza Inicial": {
+      "main": [
+        [
+          {
+            "node": "5. AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "5. AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "5. AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. AI Agent": {
+      "main": [
+        [
+          {
+            "node": "6. Set Payload Limpio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Set Payload Limpio": {
+      "main": [
+        [
+          {
+            "node": "7. Airtable Look Up",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "10. Gmail Create Draft (HITL)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "11. Set Filtro Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Airtable Look Up": {
+      "main": [
+        [
+          {
+            "node": "8. IF Existe en Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. IF Existe en Airtable": {
+      "main": [
+        [
+          {
+            "node": "9a. Airtable Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "9b. Airtable Create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. Set Filtro Telegram": {
+      "main": [
+        [
+          {
+            "node": "12. Telegram Notificar Equipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "43fcd550-736b-4f0a-b2c0-f41975aa35ca",
+  "meta": {
+    "instanceId": "ba80d91cb8c8caba23b6947bbd744ba7d2f7f0e61596c686595de941404cf405"
+  },
+  "nodeGroups": [],
+  "id": "foZgbs8V6tDHVkd6",
+  "tags": []
+}
